@@ -621,9 +621,7 @@ export const TemplateLabPage: React.FC<{
 
   const isFreeVibe = isFreeVibePlan(userPlan);
   const isPlanEligible = isFreeVibe ? vibeBalance >= 1 : isVibeEligiblePlan(userPlan);
-  const vibeLockedMessage = isFreeVibe
-    ? `You've used your 1 free AI prompt. Upgrade to Starter, Pro, or Agency to keep building with AI.`
-    : 'Vibe Coding is available on Starter, Pro, and Agency plans. Please upgrade in Subscription Plans.';
+  const vibeLockedMessage = 'Upgrade to Starter or above to generate websites with AI.';
   const freeModelLockedMessage =
     'Free vibe-coding credits work with Gemini Flash models. Upgrade to Starter, Pro, or Agency to use premium models.';
 
@@ -2222,54 +2220,47 @@ export const TemplateLabPage: React.FC<{
 
               {/* Prompt input composer - Compact on mobile */}
               <div className="p-2.5 sm:p-5 border-t border-slate-200 bg-white shrink-0 shadow-lg space-y-1.5 sm:space-y-3">
+                <div className="relative">
+                  <textarea
+                    value={input}
+                    onChange={e => setInput(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        if (!isPlanEligible) {
+                          window.dispatchEvent(new CustomEvent('lunao:switch-tab', { detail: 'plans' }));
+                          return;
+                        }
+                        sendPrompt();
+                      }
+                    }}
+                    placeholder="Describe edits… e.g. 'Add a clean pricing section with 3 tiers and monthly billing toggle'"
+                    rows={3}
+                    disabled={streaming}
+                    className="w-full resize-none rounded-2xl border border-slate-300 bg-white p-3 sm:p-3.5 text-sm font-sans text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all leading-relaxed shadow-inner"
+                  />
+                </div>
                 {!isPlanEligible ? (
-                  <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 flex flex-col gap-2 shadow-xs animate-fade-in">
-                    <div className="flex items-start gap-3">
-                      <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
-                        <Lock className="w-4 h-4" />
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-xs font-bold leading-snug">{isFreeVibe ? `Your free AI prompt is used up` : `Vibe Coding Not Supported on ${userPlan}`}</p>
-                        <p className="text-[11px] text-amber-800 mt-1 leading-relaxed">
-                          {isFreeVibe ? "Upgrade to Starter, Pro, or Agency to keep vibe coding with AI. Your saved sites stay available." : "Not eligible to vibe code. Upgrade to supported plans (Starter, Pro, or Agency) to vibe code with AI."}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        sfx.open();
-                        window.dispatchEvent(new CustomEvent('lunao:switch-tab', { detail: 'plans' }));
-                        flashToast({ type: 'info', text: 'Select Starter, Pro, or Agency plan to unlock AI Vibe Coding.' });
-                      }}
-                      className="w-full mt-2 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold font-sans shadow-sm flex items-center justify-center gap-1.5 active:scale-[0.99] transition-all cursor-pointer"
-                    >
-                      <Lock className="w-3.5 h-3.5" />
-                      <span>Upgrade to Supported Plan</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.open();
+                      window.dispatchEvent(new CustomEvent('lunao:switch-tab', { detail: 'plans' }));
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-900 hover:bg-blue-600 text-white text-sm font-semibold font-sans active:scale-[0.98] transition-all shadow-sm cursor-pointer"
+                  >
+                    <Lock className="w-4 h-4 shrink-0" />
+                    <span>Upgrade to Starter or above</span>
+                  </button>
                 ) : (
-                  <>
-                    <div className="relative">
-                      <textarea
-                        value={input}
-                        onChange={e => setInput(e.target.value)}
-                        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendPrompt(); } }}
-                        placeholder="Describe edits… e.g. 'Add a clean pricing section with 3 tiers and monthly billing toggle'"
-                        rows={3}
-                        disabled={streaming}
-                        className="w-full resize-none rounded-2xl border border-slate-300 bg-white p-3 sm:p-3.5 text-sm font-sans text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all leading-relaxed shadow-inner"
-                      />
-                    </div>
-                    <button
-                      onClick={sendPrompt}
-                      disabled={streaming || !input.trim()}
-                      className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-blue-600 text-white text-sm font-bold font-sans hover:bg-blue-700 active:scale-[0.98] transition-all shadow-md hover:shadow-lg disabled:opacity-40 disabled:hover:bg-blue-600 cursor-pointer"
-                    >
-                      {streaming ? <Loader2 className="w-4 h-4 animate-spin" /> : <Code2 className="w-4 h-4" />}
-                      {streaming ? 'Applying AI Edits to Website…' : 'Apply AI Edit to Website'}
-                    </button>
-                  </>
+                  <button
+                    onClick={sendPrompt}
+                    disabled={streaming || !input.trim()}
+                    className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-blue-600 text-white text-sm font-bold font-sans hover:bg-blue-700 active:scale-[0.98] transition-all shadow-md hover:shadow-lg disabled:opacity-40 disabled:hover:bg-blue-600 cursor-pointer"
+                  >
+                    {streaming ? <Loader2 className="w-4 h-4 animate-spin" /> : <Code2 className="w-4 h-4" />}
+                    {streaming ? 'Applying AI Edits to Website…' : 'Apply AI Edit to Website'}
+                  </button>
                 )}
               </div>
             </div>
@@ -2377,37 +2368,32 @@ export const TemplateLabPage: React.FC<{
                       )}
 
                       {!isPlanEligible ? (
-                        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-3 text-xs text-amber-800">
-                          <Lock className="w-4 h-4 text-amber-600 shrink-0" />
-                          {isFreeVibe ? (
-                            <span>You&apos;ve used your <strong>1 free AI prompt</strong>. Upgrade to <strong>Starter, Pro, or Agency</strong> to keep building with AI.</span>
-                          ) : (
-                            <span>Vibe Coding requires a <strong>Starter, Pro, or Agency</strong> plan. Free plan users have access to pre-built templates.</span>
-                          )}
-                        </div>
-                      ) : null}
-
-                      <button
-                        onClick={() => {
-                          if (!isPlanEligible) {
-                            flashError(vibeLockedMessage);
-                            return;
-                          }
-                          const ta = document.getElementById('custom-vibe-textarea') as HTMLTextAreaElement;
-                          const val = ta?.value?.trim();
-                          if (!val) { flashError('Please enter a description for your website.'); return; }
-                          handleStartVibeCode(val, val.slice(0, 30) + ' Site');
-                        }}
-                        disabled={streaming}
-                        className={`w-full inline-flex items-center justify-center gap-2 py-3.5 sm:py-4 rounded-xl sm:rounded-2xl text-sm sm:text-base font-bold shadow-md active:scale-[0.99] transition-all mt-2 cursor-pointer ${
-                          !isPlanEligible
-                            ? 'bg-slate-800 hover:bg-slate-900 text-white'
-                            : 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/20'
-                        }`}
-                      >
-                        {streaming ? <Loader2 className="w-5 h-5 animate-spin" /> : !isPlanEligible ? <Lock className="w-5 h-5" /> : <Code2 className="w-5 h-5" />}
-                        {!isPlanEligible ? (isFreeVibe ? 'Free Prompt Used — Upgrade to Keep Vibe Coding' : 'Starter Plan Required to Vibe Code') : 'Generate Website'}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.open();
+                            window.dispatchEvent(new CustomEvent('lunao:switch-tab', { detail: 'plans' }));
+                          }}
+                          className="w-full inline-flex items-center justify-center gap-2 py-3.5 sm:py-4 rounded-xl sm:rounded-2xl text-sm sm:text-base font-semibold shadow-sm active:scale-[0.99] transition-all mt-2 cursor-pointer bg-slate-900 hover:bg-blue-600 text-white"
+                        >
+                          <Lock className="w-4 h-4 shrink-0" />
+                          <span>Upgrade to Starter or above</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            const ta = document.getElementById('custom-vibe-textarea') as HTMLTextAreaElement;
+                            const val = ta?.value?.trim();
+                            if (!val) { flashError('Please enter a description for your website.'); return; }
+                            handleStartVibeCode(val, val.slice(0, 30) + ' Site');
+                          }}
+                          disabled={streaming}
+                          className="w-full inline-flex items-center justify-center gap-2 py-3.5 sm:py-4 rounded-xl sm:rounded-2xl text-sm sm:text-base font-bold shadow-md active:scale-[0.99] transition-all mt-2 cursor-pointer bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/20"
+                        >
+                          {streaming ? <Loader2 className="w-5 h-5 animate-spin" /> : <Code2 className="w-5 h-5" />}
+                          <span>Generate Website</span>
+                        </button>
+                      )}
                     </div>
 
                   </div>
