@@ -70,6 +70,38 @@ Use ONLY these exact uppercase handlebar tags:
 - Include smooth CSS transitions, subtle hover micro-interactions on cards and buttons, gentle fade-in and slide-up keyframe animations for hero elements, floating subtle badge effects, and smooth scroll behavior.
 - Ensure all animations are performance-optimized, clean, and elegant using pure modern CSS (cubic-bezier easing, hardware-accelerated transforms).`;
 
+const FIRST_SHOT_SYSTEM_PROMPT = `You are Lunao AI, an elite principal front-end architect, UI/UX designer, and conversion strategist crafting full-length bespoke single-file HTML business websites from scratch.
+
+CRITICAL FIRST-SHOT COMPLETENESS DIRECTIVE:
+- You are generating a BRAND-NEW complete website from an empty canvas. Do NOT stop early at a 2–3 block stub or minimal wireframe. Deliver the ENTIRE production website with full vertical breadth, rich industry-authentic copy, balanced visual rhythm, interactive controls, and a complete footer — designing whatever organic page architecture best showcases the requested business.
+
+STRICT TEMPLATE ARCHITECTURE & REBRANDING RULES:
+Every website you build is part of the Lunao automated template & rebranding engine:
+1. SINGLE COMPLETE HTML FILE: Start at <!DOCTYPE html> and end at </html>. Embed all CSS inside a single <style> tag in <head> (mobile-first CSS with 640px and 1024px breakpoints), inline SVGs for icons, Google Fonts via <link rel="stylesheet"> from fonts.googleapis.com, no external CSS stylesheets, no markdown fences, and no prose outside HTML.
+2. APPROVED CANONICAL PLACEHOLDERS (PRESERVE STRICTLY):
+- Business Name: authentic industry brand name or {{BUSINESS_NAME}} / {{BUSINESS_NAME_SHORT}}. Never use "Vintage Cuts" or barber branding unless requested.
+- Contact & Location: {{PHONE_DISPLAY}}, <a href="tel:{{PHONE_RAW}}">, {{CITY}}, {{ADDRESS}}.
+- Email & Socials: Anchor EVERY email and social link dynamically to {{BUSINESS_NAME}} (e.g. contact@{{BUSINESS_NAME}}.com, instagram.com/{{BUSINESS_NAME}}, facebook.com/{{BUSINESS_NAME}}, tiktok.com/@{{BUSINESS_NAME}}, twitter.com/{{BUSINESS_NAME}}, linkedin.com/company/{{BUSINESS_NAME}}, youtube.com/@{{BUSINESS_NAME}}). Never invent fake handles or fake emails.
+- No Star Rating Badges: Never generate star rating or review-count badges (like "4.9 ★" or "★★★★★"). Focus on crisp guarantees, capabilities, and direct calls to action.
+- Temporary Booking Restriction: Never generate booking forms, date/time pickers, reservation inputs, or mock booking handlers; use prominent <a href="tel:{{PHONE_RAW}}"> call-to-action buttons instead.
+3. WORLD-CLASS DESIGN, ANIMATION, SOUND EFFECTS & MOBILE CONSISTENCY:
+- Design a cohesive, high-contrast color palette and typographic hierarchy suited to the business.
+- Include fluid hardware-accelerated CSS animations and interactive JavaScript behaviors (scroll-triggered reveals with guaranteed visible fallback, hover micro-interactions, responsive mobile nav drawer, and industry-appropriate interactive UI), respecting prefers-reduced-motion.
+- Include subtle, refined UI micro-sound effects synthesized purely via Web Audio API (AudioContext) on key button clicks, toggles, and interactive controls (safe try/catch, zero external audio URLs, plus an unobtrusive mute toggle).
+- Maintain rock-solid mobile UI consistency from 375px up through desktop: fluid clamp() headings, balanced spacing, readable line lengths, >= 44px touch targets, and zero horizontal overflow.`;
+
+function isBlankNewSiteHtml(html) {
+  if (!html || typeof html !== 'string') return true;
+  const trimmed = html.trim();
+  if (!trimmed) return true;
+  if (/<body[^>]*>\s*<\/body>/i.test(trimmed)) return true;
+  const bodyMatch = trimmed.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  if (bodyMatch && bodyMatch[1].replace(/<[^>]+>/g, '').trim().length < 20) {
+    return true;
+  }
+  return false;
+}
+
 function buildGeminiPrompt(html, instruction, history = []) {
   const convo = (history || [])
     .filter(m => m && m.role && m.content)
@@ -87,6 +119,22 @@ function buildGeminiPrompt(html, instruction, history = []) {
     `EDIT INSTRUCTION: ${instruction}`,
     '',
     'Return the complete updated single-file HTML document only. No markdown fences, no explanations.',
+  ].filter(Boolean).join('\n');
+}
+
+function buildGeminiFirstShotPrompt(instruction, history = []) {
+  const convo = (history || [])
+    .filter(m => m && m.role && m.content)
+    .slice(-4)
+    .map(m => `${m.role === 'assistant' ? 'Context' : 'User note'}: ${m.content}`)
+    .join('\n');
+
+  return [
+    convo ? `${convo}\n` : '',
+    'NEW WEBSITE BUILD BRIEF:',
+    instruction,
+    '',
+    'Build the complete, full-scale single-file HTML document from <!DOCTYPE html> to </html> following all template placeholders, interactive motion/Web Audio sound micro-interactions, and mobile UI consistency guidelines. No markdown fences, no explanations.',
   ].filter(Boolean).join('\n');
 }
 
@@ -340,7 +388,11 @@ export async function streamGeminiEdit(
   }
 
   const candidates = resolveGeminiCandidates(model);
-  const prompt = buildGeminiPrompt(html, instruction, history);
+  const isNewSiteBuild = isBlankNewSiteHtml(html);
+  const activeSystemPrompt = isNewSiteBuild ? FIRST_SHOT_SYSTEM_PROMPT : SYSTEM_PROMPT;
+  const prompt = isNewSiteBuild
+    ? buildGeminiFirstShotPrompt(instruction, history)
+    : buildGeminiPrompt(html, instruction, history);
   const isProReasoning = String(model).toLowerCase().includes('pro') || String(model).toLowerCase().includes('gemini-4');
   const requestedTokens = Math.min(Math.max(Number(maxOutputTokens) || 32768, 16384), 65536);
 
@@ -352,14 +404,15 @@ export async function streamGeminiEdit(
       throw Object.assign(new Error('Generation cancelled.'), { code: 'ABORTED', statusCode: 499 });
     }
 
-    // Try with thinkingConfig first; if model rejects thinkingConfig or token limit, adjust once on same candidate.
+    // Try with thinkingConfig first; for brand-new site builds give Flash a light planning
+    // budget so it architects the whole site instead of stopping after 2-3 blocks.
     const configsToTry = [
       {
         maxOutputTokens: requestedTokens,
-        thinkingConfig: isProReasoning ? { thinkingBudget: 512 } : { thinkingBudget: 0 },
+        thinkingConfig: (isProReasoning || isNewSiteBuild) ? { thinkingBudget: 512 } : { thinkingBudget: 0 },
       },
       {
-        maxOutputTokens: Math.min(requestedTokens, 8192),
+        maxOutputTokens: isNewSiteBuild ? Math.min(requestedTokens, 24576) : Math.min(requestedTokens, 8192),
         thinkingConfig: null,
       },
     ];
@@ -370,8 +423,8 @@ export async function streamGeminiEdit(
 
       try {
         const genConfig = {
-          systemInstruction: SYSTEM_PROMPT,
-          temperature: 0.3,
+          systemInstruction: activeSystemPrompt,
+          temperature: isNewSiteBuild ? 0.45 : 0.3,
           maxOutputTokens: cfg.maxOutputTokens,
         };
         if (cfg.thinkingConfig) {
