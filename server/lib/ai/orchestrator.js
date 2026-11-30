@@ -1,9 +1,8 @@
 // Central AI Web Studio Orchestrator
-// Coordinates preflight reservations, provider dispatch, streaming, HTML cleanup, and atomic settlement.
+// Coordinates preflight reservations, Google Gemini provider dispatch, streaming, HTML cleanup, and atomic settlement.
 import { normalizeModelId, getModelRates } from './pricingRegistry.js';
 import { reserveBudget, settleUsage } from './accountingService.js';
 import { streamGeminiEdit } from './geminiAdapter.js';
-import { streamAnthropicEdit } from './anthropicAdapter.js';
 import { replaceBookingWithPhoneCta, hasBookingForm } from '../aiStudioBookingGuard.js';
 
 export function cleanAndRepairHtmlOutput(text) {
@@ -127,43 +126,15 @@ export async function orchestrateAiEditStream({
 
   if (onStart) onStart();
 
-  const isAnthropic = rates.provider === 'anthropic';
-  const hasAnthropicKey = Boolean(
-    (anthropicApiKey && String(anthropicApiKey).trim().length > 5) ||
-    (process.env.ANTHROPIC_API_KEY && String(process.env.ANTHROPIC_API_KEY).trim().length > 5)
-  );
-  const effectiveApiKey = isAnthropic
-    ? (anthropicApiKey || apiKey)
-    : (geminiApiKey || apiKey);
-
   let streamResult = null;
   let errorOccurred = null;
 
   try {
-    if (isAnthropic && hasAnthropicKey) {
-      try {
-        streamResult = await streamAnthropicEdit(
-          { html, instruction, history, model: normModel, apiKey: effectiveApiKey, maxOutputTokens, signal, onReset },
-          onChunk,
-          onThinking,
-        );
-      } catch (anthErr) {
-        if (signal?.aborted) throw anthErr;
-        console.warn(`[orchestrator] Anthropic adapter notice on ${normModel}, routing via primary engine:`, anthErr.message);
-        if (onReset) onReset();
-        streamResult = await streamGeminiEdit(
-          { html, instruction, history, model: normModel, apiKey: geminiApiKey || apiKey, maxOutputTokens, signal, onReset },
-          onChunk,
-          onThinking,
-        );
-      }
-    } else {
-      streamResult = await streamGeminiEdit(
-        { html, instruction, history, model: normModel, apiKey: geminiApiKey || apiKey, maxOutputTokens, signal, onReset },
-        onChunk,
-        onThinking,
-      );
-    }
+    streamResult = await streamGeminiEdit(
+      { html, instruction, history, model: normModel, apiKey: geminiApiKey || apiKey, maxOutputTokens, signal, onReset },
+      onChunk,
+      onThinking,
+    );
   } catch (err) {
     errorOccurred = err;
   }
@@ -240,7 +211,7 @@ export async function orchestrateAiEditStream({
   );
 
   const metadata = {
-    provider: rates.provider === 'google' ? 'Google Gemini' : 'Anthropic Claude',
+    provider: 'Google Gemini',
     model: rates.displayName,
     modelId: normModel,
     modelUsed: streamResult.modelUsed || normModel,

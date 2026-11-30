@@ -1,19 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import {
-  ChevronDown, Check, ArrowUpRight, AlertCircle, Lock
+  ChevronDown, Check, AlertCircle
 } from 'lucide-react';
 import {
   getVibeCreditBalance,
   getPlanAiConfig,
   syncAllowanceWithServer,
   isFreeVibePlan,
-  isModelAllowedOnFree,
   FREE_VIBE_CREDITS,
 } from '../lib/vibeCredits';
 
 export interface StudioModelOption {
   id: string;
-  provider: 'google' | 'anthropic';
+  provider: 'google';
   displayName: string;
   shortName: string;
   humanDescription: string;
@@ -23,16 +22,43 @@ export interface StudioModelOption {
 }
 
 export const STUDIO_MODELS: StudioModelOption[] = [
-  // Google Gemini
+  // Google Gemini (all models available across all plans)
   {
     id: 'gemini-3.8-flash',
     provider: 'google',
     displayName: 'Gemini 3.8 Flash',
     shortName: '3.8 Flash',
-    humanDescription: 'Fastest engine for real-time website layout & styling.',
+    humanDescription: 'Fastest flagship engine for real-time website layout & styling.',
     speedTier: 'Fastest',
     reasoningTier: 'High',
     isRecommended: true,
+  },
+  {
+    id: 'gemini-3-flash-preview',
+    provider: 'google',
+    displayName: 'Gemini 3 Flash Preview',
+    shortName: '3 Flash',
+    humanDescription: 'Next-gen fast multimodal HTML & UI synthesis with instant response.',
+    speedTier: 'Fastest',
+    reasoningTier: 'High',
+  },
+  {
+    id: 'gemini-3.7-flash',
+    provider: 'google',
+    displayName: 'Gemini 3.7 Flash',
+    shortName: '3.7 Flash',
+    humanDescription: 'High-throughput Flash engine tuned for clean responsive sections.',
+    speedTier: 'Fastest',
+    reasoningTier: 'High',
+  },
+  {
+    id: 'gemini-3.6-flash',
+    provider: 'google',
+    displayName: 'Gemini 3.6 Flash',
+    shortName: '3.6 Flash',
+    humanDescription: 'Balanced Flash speed and styling precision for rapid iterations.',
+    speedTier: 'Fast',
+    reasoningTier: 'High',
   },
   {
     id: 'gemini-3.5-flash',
@@ -44,6 +70,24 @@ export const STUDIO_MODELS: StudioModelOption[] = [
     reasoningTier: 'Standard',
   },
   {
+    id: 'gemini-3.1-flash-lite',
+    provider: 'google',
+    displayName: 'Gemini 3.1 Flash Lite',
+    shortName: '3.1 Lite',
+    humanDescription: 'Ultra-low-latency light model for rapid copy, CSS, and section edits.',
+    speedTier: 'Fastest',
+    reasoningTier: 'Standard',
+  },
+  {
+    id: 'gemini-3.5-flash-lite',
+    provider: 'google',
+    displayName: 'Gemini 3.5 Flash Lite',
+    shortName: '3.5 Lite',
+    humanDescription: 'Lightweight high-speed model ideal for quick layout & text updates.',
+    speedTier: 'Fastest',
+    reasoningTier: 'Standard',
+  },
+  {
     id: 'gemini-3.1-pro-preview',
     provider: 'google',
     displayName: 'Gemini 3.1 Pro Preview',
@@ -52,33 +96,59 @@ export const STUDIO_MODELS: StudioModelOption[] = [
     speedTier: 'Balanced',
     reasoningTier: 'Deep',
   },
-  // Anthropic Claude
   {
-    id: 'claude-haiku-5-5',
-    provider: 'anthropic',
-    displayName: 'Claude Haiku 5.5',
-    shortName: 'Haiku 5.5',
-    humanDescription: 'Quick responses for copy polish, SEO meta, and small tweaks.',
+    id: 'gemini-4-neon',
+    provider: 'google',
+    displayName: 'Gemini 4 Neon',
+    shortName: '4 Neon',
+    humanDescription: 'Most advanced Gemini 4 architecture for bespoke creative builds.',
+    speedTier: 'Balanced',
+    reasoningTier: 'Deep',
+  },
+  {
+    id: 'gemini-4-hydrogen',
+    provider: 'google',
+    displayName: 'Gemini 4 Hydrogen',
+    shortName: '4 Hydrogen',
+    humanDescription: 'Next-generation Gemini 4 speed engine for modern high-converting sites.',
     speedTier: 'Fast',
-    reasoningTier: 'Standard',
-  },
-  {
-    id: 'claude-sonnet-5-5',
-    provider: 'anthropic',
-    displayName: 'Claude Sonnet 5.5',
-    shortName: 'Sonnet 5.5',
-    humanDescription: 'Exceptional coding precision and polished editorial aesthetics.',
-    speedTier: 'Balanced',
     reasoningTier: 'Advanced',
   },
   {
-    id: 'claude-fable-5-1',
-    provider: 'anthropic',
-    displayName: 'Claude Fable 5.1',
-    shortName: 'Fable 5.1',
-    humanDescription: 'Editorial storytelling and brand voice tuning for marketing sites.',
+    id: 'gemini-4-argon',
+    provider: 'google',
+    displayName: 'Gemini 4 Argon',
+    shortName: '4 Argon',
+    humanDescription: 'High-precision Gemini 4 model for structured multi-page web design.',
     speedTier: 'Balanced',
-    reasoningTier: 'Advanced',
+    reasoningTier: 'Deep',
+  },
+  {
+    id: 'gemini-4-carbon',
+    provider: 'google',
+    displayName: 'Gemini 4 Carbon',
+    shortName: '4 Carbon',
+    humanDescription: 'Heavyweight Gemini 4 reasoning engine for rich interactive websites.',
+    speedTier: 'Balanced',
+    reasoningTier: 'Deep',
+  },
+  {
+    id: 'gemini-flash-latest',
+    provider: 'google',
+    displayName: 'Gemini Flash Latest',
+    shortName: 'Flash Latest',
+    humanDescription: 'Always points to Google’s latest production Flash release.',
+    speedTier: 'Fastest',
+    reasoningTier: 'High',
+  },
+  {
+    id: 'gemini-pro-latest',
+    provider: 'google',
+    displayName: 'Gemini Pro Latest',
+    shortName: 'Pro Latest',
+    humanDescription: 'Always points to Google’s latest production Pro reasoning release.',
+    speedTier: 'Balanced',
+    reasoningTier: 'Deep',
   },
 ];
 
@@ -135,13 +205,13 @@ export const AiStudioModelSelector: React.FC<AiStudioModelSelectorProps> = ({
   const isExhausted = (isFreePlan ? effectiveBalance < 1 : effectiveBalance <= 0) && !aiServerError;
   const isLow = isFreePlan ? false : (effectiveBalance > 0 && effectiveBalance < 5);
 
-  // Free accounts run on a one-time grant and are limited to Flash-tier models.
+  // Normalize any legacy non-Google model selection to the default Gemini model.
   useEffect(() => {
-    if (isFreePlan && !isModelAllowedOnFree(selectedModel)) {
+    if (!STUDIO_MODELS.some((m) => m.id === selectedModel)) {
       onSelectModel('gemini-3.8-flash');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isFreePlan, selectedModel]);
+  }, [selectedModel]);
 
   const maxCredits = Math.max(
     effectiveBalance,
@@ -154,8 +224,7 @@ export const AiStudioModelSelector: React.FC<AiStudioModelSelectorProps> = ({
     window.dispatchEvent(new CustomEvent('lunao:switch-tab', { detail: 'plans' }));
   };
 
-  const googleModels = STUDIO_MODELS.filter(m => m.provider === 'google');
-  const anthropicModels = STUDIO_MODELS.filter(m => m.provider === 'anthropic');
+  const googleModels = STUDIO_MODELS;
 
   const formattedBalance = isFreePlan
     ? '0'
@@ -178,7 +247,7 @@ export const AiStudioModelSelector: React.FC<AiStudioModelSelectorProps> = ({
             disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
           }`}
         >
-          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${activeModel.provider === 'google' ? 'bg-blue-600' : 'bg-amber-600'}`} />
+          <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-blue-600" />
           <span className="truncate max-w-[130px] sm:max-w-none">
             {activeModel.displayName}
           </span>
@@ -238,15 +307,10 @@ export const AiStudioModelSelector: React.FC<AiStudioModelSelectorProps> = ({
                   key={m.id}
                   type="button"
                   onClick={() => {
-                    if (isFreePlan && !isModelAllowedOnFree(m.id)) {
-                      handleUpgradeClick();
-                      setIsOpen(false);
-                      return;
-                    }
                     onSelectModel(m.id);
                     setIsOpen(false);
                   }}
-                  className={`w-full flex items-start justify-between gap-2 p-2 rounded-lg text-left transition-all ${
+                  className={`w-full flex items-start justify-between gap-2 p-2 rounded-lg text-left transition-all cursor-pointer ${
                     selectedModel === m.id
                       ? 'bg-blue-50/70 border border-blue-200/80 text-blue-900 shadow-2xs'
                       : 'hover:bg-slate-50 text-slate-700 border border-transparent'
@@ -262,57 +326,9 @@ export const AiStudioModelSelector: React.FC<AiStudioModelSelectorProps> = ({
                       )}
                     </div>
                     <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{m.humanDescription}</p>
-                    {isFreePlan && !isModelAllowedOnFree(m.id) && (
-                      <p className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1">
-                        <Lock className="w-2.5 h-2.5" /> Starter plan or above
-                      </p>
-                    )}
                   </div>
                   {selectedModel === m.id && (
                     <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                  )}
-                </button>
-              ))}
-            </div>
-
-            {/* Anthropic Claude Group */}
-            <div className="space-y-1 mt-2.5 pt-2 border-t border-slate-100">
-              <div className="px-2 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-600" />
-                Anthropic Claude
-              </div>
-              {anthropicModels.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    if (isFreePlan && !isModelAllowedOnFree(m.id)) {
-                      handleUpgradeClick();
-                      setIsOpen(false);
-                      return;
-                    }
-                    onSelectModel(m.id);
-                    setIsOpen(false);
-                  }}
-                  className={`w-full flex items-start justify-between gap-2 p-2 rounded-lg text-left transition-all ${
-                    selectedModel === m.id
-                      ? 'bg-amber-50/70 border border-amber-200/80 text-amber-950 shadow-2xs'
-                      : 'hover:bg-slate-50 text-slate-700 border border-transparent'
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-semibold text-xs text-slate-900">{m.displayName}</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{m.humanDescription}</p>
-                    {isFreePlan && !isModelAllowedOnFree(m.id) && (
-                      <p className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1">
-                        <Lock className="w-2.5 h-2.5" /> Starter plan or above
-                      </p>
-                    )}
-                  </div>
-                  {selectedModel === m.id && (
-                    <Check className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   )}
                 </button>
               ))}

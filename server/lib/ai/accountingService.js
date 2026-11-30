@@ -26,7 +26,22 @@ function resetSbAiCircuitBreaker() {
 export const FREE_VIBE_CREDITS = 0;
 
 // Free accounts may only use low-cost Flash-tier models so the $0.15 grant stays bounded.
-export const FREE_ALLOWED_MODEL_IDS = ['gemini-3.5-flash', 'gemini-3.8-flash'];
+export const FREE_ALLOWED_MODEL_IDS = [
+  'gemini-3.8-flash',
+  'gemini-3-flash-preview',
+  'gemini-3.7-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash',
+  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-pro-preview',
+  'gemini-4-neon',
+  'gemini-4-hydrogen',
+  'gemini-4-argon',
+  'gemini-4-carbon',
+  'gemini-flash-latest',
+  'gemini-pro-latest',
+];
 
 export function isFreePlanName(planName) {
   return getPlanConfig(planName) === PLAN_ALLOWANCES['Free Plan'];

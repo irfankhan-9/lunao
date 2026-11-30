@@ -91,34 +91,54 @@ function buildGeminiPrompt(html, instruction, history = []) {
 }
 
 function resolveGeminiCandidates(requestedModel) {
-  const norm = String(requestedModel || '').toLowerCase();
+  const raw = String(requestedModel || '').trim();
+  const norm = raw.toLowerCase();
   const envModel = process.env.GEMINI_MODEL ? process.env.GEMINI_MODEL.trim() : '';
   const envProModel = process.env.GEMINI_PRO_MODEL ? process.env.GEMINI_PRO_MODEL.trim() : '';
+  const exactRequested = (norm.startsWith('gemini-') || norm.startsWith('gemma-')) ? raw : '';
 
   let list;
-  if (norm.includes('3.1') || norm.includes('pro')) {
+  if (norm.includes('gemini-4')) {
     list = [
+      exactRequested,
+      'gemini-4-hydrogen',
+      'gemini-4-neon',
       envProModel || 'gemini-3.1-pro-preview',
+      'gemini-3.8-flash',
+      'gemini-3-flash-preview',
+      'gemini-3.1-flash-lite',
+      'gemini-3.5-flash-lite',
+    ];
+  } else if (norm.includes('pro')) {
+    list = [
+      exactRequested,
+      envProModel || 'gemini-3.1-pro-preview',
+      'gemini-pro-latest',
+      'gemini-3.8-flash',
       'gemini-3-flash-preview',
       envModel || 'gemini-3-flash-preview',
-      'gemini-flash-latest',
-      'gemini-2.5-pro',
+      'gemini-3.1-flash-lite',
+      'gemini-3.5-flash-lite',
     ];
   } else if (norm.includes('lite')) {
     list = [
+      exactRequested,
       'gemini-3.1-flash-lite',
+      'gemini-3.5-flash-lite',
+      'gemini-flash-lite-latest',
       'gemini-3-flash-preview',
       envModel || 'gemini-3-flash-preview',
-      'gemini-flash-latest',
-      'gemini-2.5-flash-lite',
+      'gemini-3.8-flash',
     ];
   } else {
     list = [
-      envModel || 'gemini-3-flash-preview',
+      exactRequested,
+      'gemini-3.8-flash',
       'gemini-3-flash-preview',
+      envModel || 'gemini-3-flash-preview',
       'gemini-flash-latest',
       'gemini-3.1-flash-lite',
-      'gemini-2.5-flash-lite',
+      'gemini-3.5-flash-lite',
     ];
   }
 
@@ -321,7 +341,7 @@ export async function streamGeminiEdit(
 
   const candidates = resolveGeminiCandidates(model);
   const prompt = buildGeminiPrompt(html, instruction, history);
-  const isProReasoning = String(model).toLowerCase().includes('pro') || String(model).toLowerCase().includes('fable');
+  const isProReasoning = String(model).toLowerCase().includes('pro') || String(model).toLowerCase().includes('gemini-4');
   const requestedTokens = Math.min(Math.max(Number(maxOutputTokens) || 32768, 16384), 65536);
 
   let lastClassifiedErr = null;

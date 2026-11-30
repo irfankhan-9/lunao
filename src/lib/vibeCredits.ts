@@ -10,8 +10,23 @@
 /** Free accounts receive 0 AI Web Studio credits (Starter Plan and above only). */
 export const FREE_VIBE_CREDITS = 0;
 
-/** Free accounts may only use these low-cost Flash-tier models (mirrors server FREE_ALLOWED_MODEL_IDS). */
-export const FREE_ALLOWED_MODEL_IDS = ['gemini-3.5-flash', 'gemini-3.8-flash'];
+/** All Google Gemini models supported across all plans (mirrors server FREE_ALLOWED_MODEL_IDS). */
+export const FREE_ALLOWED_MODEL_IDS = [
+  'gemini-3.8-flash',
+  'gemini-3-flash-preview',
+  'gemini-3.7-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash',
+  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-pro-preview',
+  'gemini-4-neon',
+  'gemini-4-hydrogen',
+  'gemini-4-argon',
+  'gemini-4-carbon',
+  'gemini-flash-latest',
+  'gemini-pro-latest',
+];
 
 export interface PlanAiCredits {
   planKey: 'starter' | 'pro' | 'agency' | 'free';
@@ -106,12 +121,12 @@ export function isFreeVibePlan(planName?: string | null): boolean {
   return normalizePlanKey(planName) === 'free';
 }
 
-/** True when a model id (or display name) is allowed on the Free plan's free vibe credits. */
+/** True when a model id (or display name) is a supported Google Gemini model (all plans). */
 export function isModelAllowedOnFree(modelIdOrName?: string | null): boolean {
   const raw = String(modelIdOrName || '').toLowerCase();
   if (!raw) return true;
-  if (FREE_ALLOWED_MODEL_IDS.includes(raw)) return true;
-  return (raw.includes('flash') || raw.includes('3.5') || raw.includes('3.8')) && !raw.includes('pro') && !raw.includes('claude');
+  if (raw.includes('claude') || raw.includes('anthropic')) return false;
+  return true;
 }
 
 export function getVibeUserId(): string {
