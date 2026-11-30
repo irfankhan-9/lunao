@@ -28,7 +28,7 @@ export const STUDIO_MODELS: StudioModelOption[] = [
     provider: 'google',
     displayName: 'Gemini 3.8 Flash',
     shortName: '3.8 Flash',
-    humanDescription: 'Fastest flagship engine for real-time website layout & styling.',
+    humanDescription: 'Fastest flagship model for real-time website layout & styling.',
     speedTier: 'Fastest',
     reasoningTier: 'High',
     isRecommended: true,
@@ -47,7 +47,7 @@ export const STUDIO_MODELS: StudioModelOption[] = [
     provider: 'google',
     displayName: 'Gemini 3.7 Flash',
     shortName: '3.7 Flash',
-    humanDescription: 'High-throughput Flash engine tuned for clean responsive sections.',
+    humanDescription: 'High-throughput Flash model tuned for clean responsive sections.',
     speedTier: 'Fastest',
     reasoningTier: 'High',
   },
@@ -110,7 +110,7 @@ export const STUDIO_MODELS: StudioModelOption[] = [
     provider: 'google',
     displayName: 'Gemini 4 Hydrogen',
     shortName: '4 Hydrogen',
-    humanDescription: 'Next-generation Gemini 4 speed engine for modern high-converting sites.',
+    humanDescription: 'Next-generation Gemini 4 speed model for modern high-converting sites.',
     speedTier: 'Fast',
     reasoningTier: 'Advanced',
   },
@@ -128,7 +128,7 @@ export const STUDIO_MODELS: StudioModelOption[] = [
     provider: 'google',
     displayName: 'Gemini 4 Carbon',
     shortName: '4 Carbon',
-    humanDescription: 'Heavyweight Gemini 4 reasoning engine for rich interactive websites.',
+    humanDescription: 'Heavyweight Gemini 4 reasoning model for rich interactive websites.',
     speedTier: 'Balanced',
     reasoningTier: 'Deep',
   },
@@ -291,7 +291,7 @@ export const AiStudioModelSelector: React.FC<AiStudioModelSelectorProps> = ({
             {/* Header */}
             <div className="px-2 py-1 mb-2 border-b border-slate-100 flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-slate-900">AI Website Engine</p>
+                <p className="text-xs font-bold text-slate-900">AI Models</p>
                 <p className="text-[11px] text-slate-500">Choose the model that generates your website.</p>
               </div>
             </div>

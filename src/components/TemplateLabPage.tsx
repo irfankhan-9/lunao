@@ -2974,13 +2974,7 @@ export const TemplateLabPage: React.FC<{
             
             {/* Modal Header */}
             <div className="flex items-start sm:items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4 bg-white border-b border-slate-200 shrink-0">
-              <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
-                <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 shadow-xs ${
-                  isTemplateValidated ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : 'bg-blue-50 text-blue-600 border border-blue-200/80'
-                }`}>
-                  <ShieldCheck className={`w-5 h-5 ${isTemplateValidated ? 'text-emerald-600' : 'text-blue-600'}`} />
-                </div>
-                <div className="min-w-0">
+              <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <h3 className="text-sm sm:text-base font-bold text-slate-900">Automated Rebranding & Readiness Suite</h3>
                     {isTemplateValidated ? (
@@ -2996,7 +2990,6 @@ export const TemplateLabPage: React.FC<{
                   <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
                     Verify complete dynamic rebranding fidelity, multi-market adaptability, and seamless client personalization.
                   </p>
-                </div>
               </div>
               <button
                 onClick={() => {
