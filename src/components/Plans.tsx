@@ -276,6 +276,7 @@ export const Plans: React.FC<PlansProps> = ({
       price: '$97',
       firstMonthPrice: '$43.65',
       firstMonthCreditsLabel: '3,500 credits / first month',
+      firstMonthCreditsBreakdown: '2,500 + 1,000 extra',
       firstMonthFeatureLabel: '3,500 Lunao Credits first month',
       credits: '2,500 credits / month',
       textColor: 'text-success',
@@ -301,6 +302,7 @@ export const Plans: React.FC<PlansProps> = ({
       price: '$187',
       firstMonthPrice: '$84.15',
       firstMonthCreditsLabel: '8,500 credits / first month',
+      firstMonthCreditsBreakdown: '6,500 + 2,000 extra',
       firstMonthFeatureLabel: '8,500 Lunao Credits first month',
       credits: '6,500 credits / month',
       textColor: 'text-purple-600',
@@ -327,6 +329,7 @@ export const Plans: React.FC<PlansProps> = ({
       price: '$297',
       firstMonthPrice: '$133.65',
       firstMonthCreditsLabel: '15,500 credits / first month',
+      firstMonthCreditsBreakdown: '12,000 + 3,500 extra',
       firstMonthFeatureLabel: '15,500 Lunao Credits first month',
       credits: '12,000 credits / month',
       textColor: 'text-red-600',
@@ -588,11 +591,18 @@ export const Plans: React.FC<PlansProps> = ({
                         <span className="text-base font-extrabold text-success font-sans leading-none">{userCredits.toLocaleString()} Credits</span>
                       </div>
                     ) : (
-                      <p className="text-xs text-accent font-semibold font-sans">
-                        {firstTimeEligible && (plan as any).firstMonthCreditsLabel
-                          ? (plan as any).firstMonthCreditsLabel
-                          : plan.credits}
-                      </p>
+                      <div className="space-y-0.5">
+                        <p className="text-xs text-accent font-semibold font-sans">
+                          {firstTimeEligible && (plan as any).firstMonthCreditsLabel
+                            ? (plan as any).firstMonthCreditsLabel
+                            : plan.credits}
+                        </p>
+                        {firstTimeEligible && (plan as any).firstMonthCreditsBreakdown && (
+                          <p className="text-[11px] text-ink-secondary font-sans">
+                            {(plan as any).firstMonthCreditsBreakdown}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
 
