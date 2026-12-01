@@ -21,8 +21,6 @@ export const Plans: React.FC<PlansProps> = ({
   userPlan,
   userCredits
 }) => {
-  const [agencySeats, setAgencySeats] = useState(170);
-  const [proSeats, setProSeats] = useState(400);
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
   const [verifyingPayment, setVerifyingPayment] = useState(false);
@@ -161,22 +159,6 @@ export const Plans: React.FC<PlansProps> = ({
       }
     }
   }, [applyVerifiedPlanToClient]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setAgencySeats((prev) => {
-        const next = prev + Math.floor(Math.random() * 2) + 1;
-        return next >= 240 ? 170 : next;
-      });
-
-      setProSeats((prev) => {
-        const next = prev + Math.floor(Math.random() * 3) + 1;
-        return next >= 520 ? 400 : next;
-      });
-    }, 6000);
-
-    return () => clearInterval(timer);
-  }, []);
 
   const handleSelectPlan = async (planName: string) => {
     const cleanPlan = planName.includes('Plan') ? planName : `${planName} Plan`;
@@ -321,11 +303,6 @@ export const Plans: React.FC<PlansProps> = ({
       icon: <Shield className="w-5 h-5 text-purple-600" />,
       tagline: 'Built for power users & growing agencies',
       isPopular: true,
-      fomo: {
-        total: 600,
-        taken: proSeats,
-        label: 'Limited intake: 600 users allowed'
-      },
       features: [
         '6,500 Lunao Credits / month',
         '1,200 AI credits allowance',
@@ -349,11 +326,6 @@ export const Plans: React.FC<PlansProps> = ({
       badgeColor: 'bg-red-50 text-red-600 border-red-500/10',
       icon: <Shield className="w-5 h-5 text-red-600" />,
       tagline: 'Full high-volume automation suite',
-      fomo: {
-        total: 250,
-        taken: agencySeats,
-        label: 'Strict beta limit: 250 users max'
-      },
       features: [
         '12,000 Lunao Credits / month',
         '1,500 AI credits allowance',
@@ -614,28 +586,6 @@ export const Plans: React.FC<PlansProps> = ({
                   <p className="text-[11.5px] text-ink-secondary leading-relaxed mb-6 block border-b border-border-light pb-4 min-h-[48px]">
                     {plan.tagline}
                   </p>
-
-                  {/* FOMO Section */}
-                  {plan.fomo && (
-                    <div className="mb-6 p-3 bg-red-50/50 border border-red-500/10 rounded-lg space-y-2 animate-fade-in">
-                      <div className="flex items-center justify-between text-[11px] font-medium text-red-700">
-                        <span className="flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-ping"></span>
-                          {plan.fomo.label}
-                        </span>
-                        <span className="font-semibold font-mono">{plan.fomo.taken} / {plan.fomo.total}</span>
-                      </div>
-                      <div className="w-full bg-red-200/40 h-1.5 rounded-full overflow-hidden">
-                        <div 
-                          className="bg-red-600 h-full rounded-full transition-all duration-1000 ease-out" 
-                          style={{ width: `${(plan.fomo.taken / plan.fomo.total) * 100}%` }}
-                        />
-                      </div>
-                      <p className="text-[10px] text-red-600/80 leading-normal">
-                        Only {plan.fomo.total - plan.fomo.taken} configurations remaining today before queue locks.
-                      </p>
-                    </div>
-                  )}
 
                   {/* Features list */}
                   <ul className="space-y-3 text-left">
