@@ -275,7 +275,8 @@ export const Plans: React.FC<PlansProps> = ({
       name: 'Starter',
       price: '$97',
       firstMonthPrice: '$43.65',
-      firstMonthBonusLabel: '+ 1,000 extra Lunao credits first month',
+      firstMonthCreditsLabel: '3,500 credits / first month',
+      firstMonthFeatureLabel: '3,500 Lunao Credits first month',
       credits: '2,500 credits / month',
       textColor: 'text-success',
       borderColor: 'border-border-main',
@@ -299,7 +300,8 @@ export const Plans: React.FC<PlansProps> = ({
       name: 'Pro',
       price: '$187',
       firstMonthPrice: '$84.15',
-      firstMonthBonusLabel: '+ 2,000 extra Lunao credits first month',
+      firstMonthCreditsLabel: '8,500 credits / first month',
+      firstMonthFeatureLabel: '8,500 Lunao Credits first month',
       credits: '6,500 credits / month',
       textColor: 'text-purple-600',
       borderColor: 'border-border-main',
@@ -324,7 +326,8 @@ export const Plans: React.FC<PlansProps> = ({
       name: 'Agency',
       price: '$297',
       firstMonthPrice: '$133.65',
-      firstMonthBonusLabel: '+ 3,500 extra Lunao credits first month',
+      firstMonthCreditsLabel: '15,500 credits / first month',
+      firstMonthFeatureLabel: '15,500 Lunao Credits first month',
       credits: '12,000 credits / month',
       textColor: 'text-red-600',
       borderColor: 'border-border-main',
@@ -578,37 +581,37 @@ export const Plans: React.FC<PlansProps> = ({
                     </div>
                   )}
 
-                  <div className="mt-1.5 mb-3">
+                  <div className="mt-2 mb-5 pb-4 border-b border-border-light">
                     {isActive ? (
                       <div className="flex flex-col gap-1 bg-success-soft/30 px-3 py-1.5 rounded-lg border border-success/10">
                         <span className="text-[10px] font-bold text-success uppercase tracking-wider">Active Credits Remaining</span>
                         <span className="text-base font-extrabold text-success font-sans leading-none">{userCredits.toLocaleString()} Credits</span>
                       </div>
                     ) : (
-                      <div className="space-y-0.5">
-                        <p className="text-xs text-accent font-semibold font-sans">{plan.credits}</p>
-                        {firstTimeEligible && (plan as any).firstMonthBonusLabel && (
-                          <p className="text-[11px] text-accent font-medium font-sans">
-                            {(plan as any).firstMonthBonusLabel}
-                          </p>
-                        )}
-                      </div>
+                      <p className="text-xs text-accent font-semibold font-sans">
+                        {firstTimeEligible && (plan as any).firstMonthCreditsLabel
+                          ? (plan as any).firstMonthCreditsLabel
+                          : plan.credits}
+                      </p>
                     )}
                   </div>
-                  <p className="text-[11.5px] text-ink-secondary leading-relaxed mb-6 block border-b border-border-light pb-4 min-h-[48px]">
-                    {plan.tagline}
-                  </p>
 
                   {/* Features list */}
                   <ul className="space-y-3 text-left">
-                    {plan.features.map((feature, i) => (
-                      <li key={i} className="flex items-start gap-2.5">
-                        <span className="p-0.5 rounded-full bg-accent-soft text-accent shrink-0 mt-0.5">
-                          <Check className="w-3 h-3 text-accent" />
-                        </span>
-                        <span className="text-[11.5px] text-ink-secondary leading-normal">{feature}</span>
-                      </li>
-                    ))}
+                    {plan.features.map((feature, i) => {
+                      const label =
+                        i === 0 && firstTimeEligible && (plan as any).firstMonthFeatureLabel
+                          ? (plan as any).firstMonthFeatureLabel
+                          : feature;
+                      return (
+                        <li key={i} className="flex items-start gap-2.5">
+                          <span className="p-0.5 rounded-full bg-accent-soft text-accent shrink-0 mt-0.5">
+                            <Check className="w-3 h-3 text-accent" />
+                          </span>
+                          <span className="text-[11.5px] text-ink-secondary leading-normal">{label}</span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               </div>
