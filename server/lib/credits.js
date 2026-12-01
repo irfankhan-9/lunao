@@ -14,14 +14,14 @@ import { getPgPool } from './supabase.js';
 // Plan -> starting action credit balance & AI allowance in USD
 const PLAN_BALANCE = {
   'Free Plan': 15,
-  'Starter Plan': 50,
+  'Starter Plan': 2500,
   'Pro Plan': 6500,
   'Agency Plan': 12000,
 };
 
 const PLAN_AI_ALLOWANCE = {
   'Free Plan': 0.0,
-  'Starter Plan': 10.0,
+  'Starter Plan': 6.0,
   'Pro Plan': 13.0,
   'Agency Plan': 20.0,
 };

@@ -202,7 +202,12 @@ function DashboardApp() {
   const userPlanKey = `lunao_u_${ownerKey}_plan`;
   const userCreditsKey = `lunao_u_${ownerKey}_credits`;
 
-  const [activeTab, setActiveTab] = useState<SidebarTab>('dashboard');
+  const [activeTab, setActiveTab] = useState<SidebarTab>(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('billing')) {
+      return 'plans';
+    }
+    return 'dashboard';
+  });
   const [bouncingTab, setBouncingTab] = useState<string | null>(null);
   const [scrollTarget, setScrollTarget] = useState<string | null>(null);
 

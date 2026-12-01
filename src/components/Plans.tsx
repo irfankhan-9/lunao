@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { Check, Shield, Info, Award } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Check, Shield, Info, Award, Loader2, ExternalLink } from 'lucide-react';
 import { playConfirmSuccess, playSoftTap } from '../utils/audio';
 import { SidebarTab } from '../types';
 import { PartnerCodeBox } from '../specialModes/PartnerCodeBox';
 import { clearSpecialModeStorage } from '../specialModes/modeManager';
 import { resetVibeCreditsToPlan } from '../lib/vibeCredits';
 import { syncPlanWithAffiliate } from '../lib/referralTracker';
-import { Loader2 } from 'lucide-react';
+import { getEditorAuthHeaders, getEditorOwnerKey } from '../lib/pipelineClient';
 
 interface PlansProps {
   setActiveTab: (tab: SidebarTab) => void;
@@ -24,21 +24,143 @@ export const Plans: React.FC<PlansProps> = ({
   const [agencySeats, setAgencySeats] = useState(170);
   const [proSeats, setProSeats] = useState(400);
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
+  const [openingPortal, setOpeningPortal] = useState(false);
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
+  const [billingNotice, setBillingNotice] = useState<{ type: 'success' | 'info' | 'error'; message: string } | null>(null);
+  const [firstTimeEligible, setFirstTimeEligible] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const isFree = (userPlan || '').toLowerCase().includes('free');
+    return isFree && localStorage.getItem('lunao_first_purchase_used') !== '1';
+  });
+
+  const applyVerifiedPlanToClient = useCallback((paidPlan: string, authoritativeCredits?: number, aiCredits?: number) => {
+    const cleanPlan = paidPlan.includes('Plan') ? paidPlan : `${paidPlan} Plan`;
+    const ownerKey = getEditorOwnerKey();
+    try {
+      clearSpecialModeStorage();
+      localStorage.setItem('lunao_user_plan', cleanPlan);
+      localStorage.setItem(`lunao_u_${ownerKey}_plan`, cleanPlan);
+      localStorage.setItem('lunao_first_purchase_used', '1');
+      if (typeof authoritativeCredits === 'number' && !Number.isNaN(authoritativeCredits)) {
+        localStorage.setItem('lunao_user_credits', String(authoritativeCredits));
+        localStorage.setItem(`lunao_u_${ownerKey}_credits`, String(authoritativeCredits));
+      }
+      if (typeof aiCredits === 'number' && !Number.isNaN(aiCredits)) {
+        localStorage.setItem('lunao_vibe_credits', String(aiCredits));
+      }
+    } catch {}
+
+    setUserPlan(cleanPlan);
+    resetVibeCreditsToPlan(cleanPlan);
+    window.dispatchEvent(new Event('lunao:plan-changed'));
+    window.dispatchEvent(
+      new CustomEvent('lunao_auth_changed', {
+        detail: {
+          plan: cleanPlan,
+          ...(typeof authoritativeCredits === 'number' ? { userCredits: authoritativeCredits } : {}),
+        },
+      })
+    );
+    if (typeof authoritativeCredits === 'number') {
+      window.dispatchEvent(new CustomEvent('lunao_credits_updated', { detail: { credits: authoritativeCredits } }));
+    }
+    syncPlanWithAffiliate(ownerKey, cleanPlan);
+    setFirstTimeEligible(false);
+  }, [setUserPlan]);
 
   useEffect(() => {
-    // Check if redirected back from successful Stripe checkout
-    if (typeof window !== 'undefined') {
-      const urlParams = new URLSearchParams(window.location.search);
-      const billingStatus = urlParams.get('billing');
-      const paidPlan = urlParams.get('plan');
-      if (billingStatus === 'success' && paidPlan) {
-        setUserPlan(paidPlan);
-        resetVibeCreditsToPlan(paidPlan);
+    let cancelled = false;
+    const fetchEligibility = async () => {
+      try {
+        const userEmail = typeof window !== 'undefined' ? localStorage.getItem('lunao_user_email') || '' : '';
+        const qs = userEmail ? `?email=${encodeURIComponent(userEmail)}` : '';
+        const res = await fetch(`/api/billing/eligibility${qs}`, {
+          headers: getEditorAuthHeaders(),
+        });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (!cancelled && data && typeof data.eligible === 'boolean') {
+          setFirstTimeEligible(data.eligible);
+        }
+      } catch {
+        // Keep current hint silently on transient network error
+      }
+    };
+    fetchEligibility();
+    return () => { cancelled = true; };
+  }, [userPlan]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const urlParams = new URLSearchParams(window.location.search);
+    const billingStatus = urlParams.get('billing');
+    const paidPlan = urlParams.get('plan');
+    const sessionId = urlParams.get('session_id');
+
+    if (billingStatus === 'cancel') {
+      setBillingNotice({ type: 'info', message: 'Checkout was canceled. No charge was made.' });
+      window.history.replaceState({}, '', window.location.pathname);
+      return;
+    }
+
+    if (billingStatus === 'success') {
+      if (sessionId) {
+        let cancelled = false;
+        const verifyCheckout = async (attempt = 1) => {
+          setVerifyingPayment(true);
+          try {
+            const res = await fetch('/api/billing/verify-session', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...getEditorAuthHeaders(),
+              },
+              body: JSON.stringify({ sessionId }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (cancelled) return;
+            if (data.ok && data.paid && data.plan) {
+              applyVerifiedPlanToClient(data.plan, data.credits, data.aiCredits);
+              playConfirmSuccess();
+              setBillingNotice({
+                type: 'success',
+                message: `${data.plan} is now active and ${Number(data.credits || 0).toLocaleString()} credits have been added to your account.`,
+              });
+              window.history.replaceState({}, '', window.location.pathname);
+              setVerifyingPayment(false);
+              return;
+            }
+            if (attempt < 3 && data.paymentStatus === 'unpaid') {
+              setTimeout(() => verifyCheckout(attempt + 1), 1500);
+              return;
+            }
+            setBillingNotice({
+              type: 'error',
+              message: data.error || 'We could not confirm your payment yet. If your card was charged, please refresh in a moment.',
+            });
+          } catch {
+            if (!cancelled) {
+              setBillingNotice({
+                type: 'error',
+                message: 'Could not reach the billing server to confirm your payment. Please refresh the page.',
+              });
+            }
+          }
+          if (!cancelled) setVerifyingPayment(false);
+        };
+        verifyCheckout();
+        return () => { cancelled = true; };
+      } else if (paidPlan) {
+        applyVerifiedPlanToClient(paidPlan);
         playConfirmSuccess();
+        setBillingNotice({
+          type: 'success',
+          message: `${paidPlan} is now active.`,
+        });
         window.history.replaceState({}, '', window.location.pathname);
       }
     }
-  }, [setUserPlan]);
+  }, [applyVerifiedPlanToClient]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -58,41 +180,85 @@ export const Plans: React.FC<PlansProps> = ({
 
   const handleSelectPlan = async (planName: string) => {
     const cleanPlan = planName.includes('Plan') ? planName : `${planName} Plan`;
+    setBillingNotice(null);
+
     if (cleanPlan.toLowerCase().includes('free')) {
       clearSpecialModeStorage();
       setUserPlan(cleanPlan);
       resetVibeCreditsToPlan(cleanPlan);
       window.dispatchEvent(new Event('lunao:plan-changed'));
-      const ownerKey = typeof window !== 'undefined' ? localStorage.getItem('lunao_owner_key') || 'dashboard' : 'dashboard';
+      const ownerKey = getEditorOwnerKey();
       syncPlanWithAffiliate(ownerKey, cleanPlan);
       return;
     }
 
     try {
       setLoadingPlan(cleanPlan);
-      const ownerKey = typeof window !== 'undefined' ? localStorage.getItem('lunao_owner_key') || 'dashboard' : 'dashboard';
       const userEmail = typeof window !== 'undefined' ? localStorage.getItem('lunao_user_email') || '' : '';
-      
+      const returnUrl = typeof window !== 'undefined' ? `${window.location.origin}/app` : 'https://lunao.org/app';
+
       const res = await fetch('/api/billing/create-checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...getEditorAuthHeaders(),
+        },
         body: JSON.stringify({
           plan: cleanPlan,
           email: userEmail,
-          returnUrl: typeof window !== 'undefined' ? window.location.origin : 'https://lunao.org',
+          returnUrl,
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (data.ok && data.url) {
         window.location.href = data.url;
       } else {
-        alert(data.error || 'Could not initiate Stripe checkout. Please try again.');
+        setBillingNotice({
+          type: 'error',
+          message: data.error || 'Could not start Stripe checkout. Please try again.',
+        });
       }
     } catch (err: any) {
-      alert(`Stripe Checkout error: ${err?.message || 'Server busy'}`);
+      setBillingNotice({
+        type: 'error',
+        message: `Checkout error: ${err?.message || 'Unable to connect to billing server.'}`,
+      });
     } finally {
       setLoadingPlan(null);
+    }
+  };
+
+  const handleManageBilling = async () => {
+    setBillingNotice(null);
+    try {
+      setOpeningPortal(true);
+      const userEmail = typeof window !== 'undefined' ? localStorage.getItem('lunao_user_email') || '' : '';
+      const returnUrl = typeof window !== 'undefined' ? `${window.location.origin}/app` : 'https://lunao.org/app';
+      const res = await fetch('/api/billing/portal', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getEditorAuthHeaders(),
+        },
+        body: JSON.stringify({ email: userEmail, returnUrl }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.ok && data.url) {
+        window.location.href = data.url;
+      } else {
+        setBillingNotice({
+          type: 'error',
+          message: data.error || 'Could not open the billing portal right now.',
+        });
+      }
+    } catch (err: any) {
+      setBillingNotice({
+        type: 'error',
+        message: err?.message || 'Unable to open billing settings.',
+      });
+    } finally {
+      setOpeningPortal(false);
     }
   };
 
@@ -124,6 +290,7 @@ export const Plans: React.FC<PlansProps> = ({
       id: 'Starter',
       name: 'Starter',
       price: '$97',
+      firstMonthPrice: '$43.65',
       credits: '2,500 credits / month',
       textColor: 'text-success',
       borderColor: 'border-border-main',
@@ -146,6 +313,7 @@ export const Plans: React.FC<PlansProps> = ({
       id: 'Pro',
       name: 'Pro',
       price: '$187',
+      firstMonthPrice: '$84.15',
       credits: '6,500 credits / month',
       textColor: 'text-purple-600',
       borderColor: 'border-border-main',
@@ -174,6 +342,7 @@ export const Plans: React.FC<PlansProps> = ({
       id: 'Agency',
       name: 'Agency',
       price: '$297',
+      firstMonthPrice: '$133.65',
       credits: '12,000 credits / month',
       textColor: 'text-red-600',
       borderColor: 'border-border-main',
@@ -249,6 +418,29 @@ export const Plans: React.FC<PlansProps> = ({
             </div>
           </div>
 
+          {!isFreePlan && (
+            <button
+              onClick={() => {
+                playSoftTap();
+                handleManageBilling();
+              }}
+              disabled={openingPortal}
+              className="px-4 py-2 border border-border-main text-ink text-xs font-bold uppercase tracking-wider rounded bg-white hover:bg-off-white active:scale-95 transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
+            >
+              {openingPortal ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Opening...</span>
+                </>
+              ) : (
+                <>
+                  <span>Manage Billing</span>
+                  <ExternalLink className="w-3 h-3 text-ink-secondary" />
+                </>
+              )}
+            </button>
+          )}
+
           <button
             onClick={() => {
               playSoftTap();
@@ -260,6 +452,51 @@ export const Plans: React.FC<PlansProps> = ({
           </button>
         </div>
       </header>
+
+      {(verifyingPayment || billingNotice) && (
+        <div
+          className={`rounded-xl px-4 py-3 border text-xs font-medium flex items-center justify-between gap-3 ${
+            verifyingPayment || billingNotice?.type === 'info'
+              ? 'bg-white border-border-main text-ink'
+              : billingNotice?.type === 'success'
+              ? 'bg-success-soft/30 border-success/25 text-success'
+              : 'bg-red-50 border-red-200 text-red-700'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {verifyingPayment && <Loader2 className="w-4 h-4 animate-spin text-accent shrink-0" />}
+            <span>
+              {verifyingPayment
+                ? 'Confirming your payment and adding your credits...'
+                : billingNotice?.message}
+            </span>
+          </div>
+          {!verifyingPayment && billingNotice && (
+            <button
+              onClick={() => setBillingNotice(null)}
+              className="text-[11px] font-semibold underline opacity-80 hover:opacity-100 cursor-pointer shrink-0"
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
+      )}
+
+      {firstTimeEligible && (
+        <div className="bg-white border border-accent/25 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-3xs">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-success-soft text-success border border-success/20 shrink-0">
+              55% Off
+            </span>
+            <p className="text-xs text-ink font-medium">
+              First-time offer: Save 55% on your first month on any plan. Applied automatically at checkout.
+            </p>
+          </div>
+          <span className="text-[11px] text-ink-secondary shrink-0">
+            Valid on your first purchase only
+          </span>
+        </div>
+      )}
 
       {/* Credit System Guide Card */}
       <div className="bg-white border border-border-main rounded-xl p-5 md:p-6 shadow-3xs">
@@ -343,10 +580,26 @@ export const Plans: React.FC<PlansProps> = ({
                   </div>
 
                   {/* Pricing details */}
-                  <div className="mt-4 flex items-baseline gap-1">
-                    <span className="text-4xl font-serif text-ink font-semibold">{plan.price}</span>
-                    <span className="text-xs text-ink-secondary font-sans">/ month</span>
-                  </div>
+                  {firstTimeEligible && (plan as any).firstMonthPrice && !isActive ? (
+                    <div className="mt-4 space-y-1">
+                      <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-success-soft text-success border border-success/20">
+                        55% off first month
+                      </span>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-4xl font-serif text-ink font-semibold">{(plan as any).firstMonthPrice}</span>
+                        <span className="text-sm text-ink-tertiary line-through font-sans">{plan.price}</span>
+                        <span className="text-xs text-ink-secondary font-sans">/ first month</span>
+                      </div>
+                      <p className="text-[11px] text-ink-secondary font-sans">
+                        Then {plan.price}/month after your first month
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="mt-4 flex items-baseline gap-1">
+                      <span className="text-4xl font-serif text-ink font-semibold">{plan.price}</span>
+                      <span className="text-xs text-ink-secondary font-sans">/ month</span>
+                    </div>
+                  )}
 
                   <div className="mt-1.5 mb-3">
                     {isActive ? (
@@ -419,7 +672,9 @@ export const Plans: React.FC<PlansProps> = ({
                       <span>Redirecting...</span>
                     </>
                   ) : isActive ? (
-                    'Current Active Tier'
+                    'Current Active Plan'
+                  ) : firstTimeEligible && (plan as any).firstMonthPrice ? (
+                    `Get ${plan.name} (55% off)`
                   ) : (
                     `Select ${plan.name}`
                   )}

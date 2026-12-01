@@ -257,7 +257,12 @@ import {
   STRIPE_PUBLISHABLE_KEY,
   STRIPE_WEBHOOK_SECRET,
   STRIPE_PLANS,
+  FIRST_TIME_DISCOUNT_PERCENT,
+  checkFirstTimeEligibility,
   createCheckoutSession,
+  verifyAndApplyCheckoutSession,
+  createBillingPortalSession,
+  handleStripeWebhook,
   applySuccessfulPlanPayment,
 } from './lib/stripeBilling.js';
 import { scanTemplateReadiness, fixHtmlToTemplateReady, runRebrandingTests } from './lib/readiness.js';
@@ -350,7 +355,14 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: '50mb' }));
+app.use(express.json({
+  limit: '50mb',
+  verify: (req, _res, buf) => {
+    if (req.originalUrl && req.originalUrl.startsWith('/api/billing/webhook')) {
+      req.rawBody = buf;
+    }
+  },
+}));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(express.text({ type: 'text/csv', limit: '5mb' }));
 app.use(cookieParser());
@@ -553,27 +565,28 @@ app.get('/api/public/sites/:slug', async (req, res) => {
   }
 });
 
-// Stripe Live Checkout & Webhook Endpoints
+// Stripe Live Billing, Eligibility, Checkout, Verification, Portal & Webhook Endpoints
+app.get('/api/billing/eligibility', authenticate, async (req, res) => {
+  try {
+    const ownerKey = getAuthOwnerKey(req);
+    const reqEmail = req.query?.email || req.user?.email || '';
+    const status = await checkFirstTimeEligibility({ ownerKey, userEmail: String(reqEmail || '') });
+    res.json({ ok: true, ...status });
+  } catch (err) {
+    console.error('[billing] Eligibility check error:', err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.post('/api/billing/create-checkout', authenticate, async (req, res) => {
   try {
     const ownerKey = getAuthOwnerKey(req);
-    if (!ownerKey) return res.status(401).json({ ok: false, error: 'Unauthorized' });
+    if (!ownerKey) return res.status(401).json({ ok: false, error: 'Please sign in before upgrading your plan.' });
 
-    const { plan, returnUrl } = req.body || {};
+    const { plan, returnUrl, email } = req.body || {};
     if (!plan) return res.status(400).json({ ok: false, error: 'Plan is required' });
 
-    // Try resolving user email from session cookie if present
-    let userEmail = req.body?.email || '';
-    if (!userEmail) {
-      try {
-        const pool = getPgPool();
-        if (pool) {
-          const uRes = await pool.query('SELECT email FROM auth.users WHERE id = $1 LIMIT 1', [ownerKey.replace('user_', '')]);
-          if (uRes.rows.length > 0) userEmail = uRes.rows[0].email;
-        }
-      } catch {}
-    }
-
+    const userEmail = email || req.user?.email || '';
     const session = await createCheckoutSession({
       ownerKey,
       userEmail,
@@ -581,36 +594,58 @@ app.post('/api/billing/create-checkout', authenticate, async (req, res) => {
       returnUrl,
     });
 
-    res.json({ ok: true, url: session.url, sessionId: session.sessionId });
+    res.json({
+      ok: true,
+      url: session.url,
+      sessionId: session.sessionId,
+      discountApplied: session.discountApplied,
+      discountPercent: session.discountPercent,
+    });
   } catch (err) {
     console.error('[billing] Checkout creation error:', err.message);
     res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-// Stripe Webhook Endpoint (Receives real-time payment completion events)
-app.post('/api/billing/webhook', async (req, res) => {
-  const event = req.body || {};
+app.post('/api/billing/verify-session', authenticate, async (req, res) => {
   try {
-    const eventType = event.type;
-    console.log(`[stripe-webhook] Received event: ${eventType}`);
+    const ownerKey = getAuthOwnerKey(req);
+    const { sessionId } = req.body || {};
+    if (!sessionId) return res.status(400).json({ ok: false, error: 'sessionId is required' });
 
-    if (eventType === 'checkout.session.completed') {
-      const session = event.data?.object || {};
-      const ownerKey = session.metadata?.owner_key || session.client_reference_id;
-      const planName = session.metadata?.plan_name;
+    const verified = await verifyAndApplyCheckoutSession(String(sessionId).trim(), ownerKey || '');
+    res.json(verified);
+  } catch (err) {
+    console.error('[billing] Verify session error:', err.message);
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
 
-      if (ownerKey && planName) {
-        await applySuccessfulPlanPayment({
-          ownerKey,
-          planName,
-          customerId: session.customer,
-          subscriptionId: session.subscription,
-        });
-      }
-    }
+app.post('/api/billing/portal', authenticate, async (req, res) => {
+  try {
+    const ownerKey = getAuthOwnerKey(req);
+    if (!ownerKey) return res.status(401).json({ ok: false, error: 'Unauthorized' });
 
-    res.json({ received: true });
+    const { returnUrl, email } = req.body || {};
+    const portal = await createBillingPortalSession({
+      ownerKey,
+      userEmail: email || req.user?.email || '',
+      returnUrl,
+    });
+    res.json({ ok: true, url: portal.url });
+  } catch (err) {
+    console.error('[billing] Portal error:', err.message);
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// Stripe Webhook Endpoint (Verifies signature & processes instant activation + renewals)
+app.post('/api/billing/webhook', async (req, res) => {
+  try {
+    const sigHeader = req.headers['stripe-signature'];
+    const payload = req.rawBody || req.body;
+    const result = await handleStripeWebhook(payload, sigHeader);
+    res.json(result);
   } catch (err) {
     console.error('[stripe-webhook] Error processing webhook:', err.message);
     res.status(400).send(`Webhook Error: ${err.message}`);
@@ -622,6 +657,7 @@ app.get('/api/billing/config', (_req, res) => {
   res.json({
     ok: true,
     publishableKey: STRIPE_PUBLISHABLE_KEY,
+    firstTimeDiscountPercent: FIRST_TIME_DISCOUNT_PERCENT,
     plans: STRIPE_PLANS,
   });
 });
