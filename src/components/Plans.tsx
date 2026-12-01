@@ -48,7 +48,9 @@ export const Plans: React.FC<PlansProps> = ({
       }
     } catch {}
 
-    setUserPlan(cleanPlan);
+    if (typeof authoritativeCredits !== 'number') {
+      setUserPlan(cleanPlan);
+    }
     resetVibeCreditsToPlan(cleanPlan);
     window.dispatchEvent(new Event('lunao:plan-changed'));
     window.dispatchEvent(
@@ -273,6 +275,7 @@ export const Plans: React.FC<PlansProps> = ({
       name: 'Starter',
       price: '$97',
       firstMonthPrice: '$43.65',
+      firstMonthBonusLabel: '+ 1,000 extra Lunao credits first month',
       credits: '2,500 credits / month',
       textColor: 'text-success',
       borderColor: 'border-border-main',
@@ -296,6 +299,7 @@ export const Plans: React.FC<PlansProps> = ({
       name: 'Pro',
       price: '$187',
       firstMonthPrice: '$84.15',
+      firstMonthBonusLabel: '+ 2,000 extra Lunao credits first month',
       credits: '6,500 credits / month',
       textColor: 'text-purple-600',
       borderColor: 'border-border-main',
@@ -320,6 +324,7 @@ export const Plans: React.FC<PlansProps> = ({
       name: 'Agency',
       price: '$297',
       firstMonthPrice: '$133.65',
+      firstMonthBonusLabel: '+ 3,500 extra Lunao credits first month',
       credits: '12,000 credits / month',
       textColor: 'text-red-600',
       borderColor: 'border-border-main',
@@ -461,7 +466,7 @@ export const Plans: React.FC<PlansProps> = ({
               55% Off
             </span>
             <p className="text-xs text-ink font-medium">
-              First-time offer: Save 55% on your first month on any plan. Applied automatically at checkout.
+              First-time offer: Save 55% and get up to 3,500 extra Lunao credits on your first month. Applied automatically at checkout.
             </p>
           </div>
           <span className="text-[11px] text-ink-secondary shrink-0">
@@ -580,7 +585,14 @@ export const Plans: React.FC<PlansProps> = ({
                         <span className="text-base font-extrabold text-success font-sans leading-none">{userCredits.toLocaleString()} Credits</span>
                       </div>
                     ) : (
-                      <p className="text-xs text-accent font-semibold font-sans">{plan.credits}</p>
+                      <div className="space-y-0.5">
+                        <p className="text-xs text-accent font-semibold font-sans">{plan.credits}</p>
+                        {firstTimeEligible && (plan as any).firstMonthBonusLabel && (
+                          <p className="text-[11px] text-accent font-medium font-sans">
+                            {(plan as any).firstMonthBonusLabel}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
                   <p className="text-[11.5px] text-ink-secondary leading-relaxed mb-6 block border-b border-border-light pb-4 min-h-[48px]">

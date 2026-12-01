@@ -22,6 +22,7 @@ export const STRIPE_PLANS = {
     firstMonthAmount: 43.65,
     name: 'Starter Plan',
     credits: 2500,
+    firstMonthBonusCredits: 1000,
     aiCredits: 600,
     aiAllowance: 6.0,
   },
@@ -32,6 +33,7 @@ export const STRIPE_PLANS = {
     firstMonthAmount: 84.15,
     name: 'Pro Plan',
     credits: 6500,
+    firstMonthBonusCredits: 2000,
     aiCredits: 1300,
     aiAllowance: 13.0,
   },
@@ -42,6 +44,7 @@ export const STRIPE_PLANS = {
     firstMonthAmount: 133.65,
     name: 'Agency Plan',
     credits: 12000,
+    firstMonthBonusCredits: 3500,
     aiCredits: 2000,
     aiAllowance: 20.0,
   },
@@ -540,13 +543,41 @@ export async function applySuccessfulPlanPayment({
     const cycleEndIso = new Date(expiresAt).toISOString();
     const resolvedEmail = await resolveBillingEmail(cleanOwnerKey, userEmail);
 
+    // Grant first-month extra Lunao credits strictly once on a user's first paid purchase
+    let qualifyForFirstMonthBonus = Boolean(isFirstPurchaseDiscount);
+    if (!qualifyForFirstMonthBonus && !getLocalBillingRecordByUser(cleanOwnerKey)) {
+      try {
+        const prevTxRes = await sbRestFetch(
+          `credit_transactions?user_id=eq.${encodeURIComponent(cleanOwnerKey)}&action_type=in.(stripe_payment,first_purchase_55)&select=id&limit=1`
+        );
+        if (prevTxRes && prevTxRes.ok) {
+          const prevRows = await prevTxRes.json().catch(() => []);
+          if (Array.isArray(prevRows) && prevRows.length === 0) qualifyForFirstMonthBonus = true;
+        }
+      } catch {}
+    } else if (qualifyForFirstMonthBonus) {
+      // Double-check a prior first_purchase_55 transaction does not already exist
+      try {
+        const dupBonusRes = await sbRestFetch(
+          `credit_transactions?user_id=eq.${encodeURIComponent(cleanOwnerKey)}&action_type=eq.first_purchase_55&select=id&limit=1`
+        );
+        if (dupBonusRes && dupBonusRes.ok) {
+          const dupRows = await dupBonusRes.json().catch(() => []);
+          if (Array.isArray(dupRows) && dupRows.length > 0) qualifyForFirstMonthBonus = false;
+        }
+      } catch {}
+    }
+
+    const bonusCredits = qualifyForFirstMonthBonus ? Number(planConfig.firstMonthBonusCredits || 0) : 0;
+    const targetPlanCredits = planConfig.credits + bonusCredits;
+
     const existing = await fetchCurrentSupabaseAccount(cleanOwnerKey);
-    const nextLunaoCredits = Math.max(Number(existing.lunaoCredits || 0), planConfig.credits);
+    const nextLunaoCredits = Math.max(Number(existing.lunaoCredits || 0), targetPlanCredits);
     const nextAiCredits = planConfig.aiCredits;
     const encoded = encodeActionBalance(nextLunaoCredits, now);
     const pwaLimit = pwaAllowanceForPlan(normPlan);
 
-    console.log(`[billing] Activating ${normPlan} for ${cleanOwnerKey} (${refMarker}), credits=${nextLunaoCredits}, ai=${nextAiCredits}`);
+    console.log(`[billing] Activating ${normPlan} for ${cleanOwnerKey} (${refMarker}), credits=${nextLunaoCredits} (base=${planConfig.credits}, bonus=${bonusCredits}), ai=${nextAiCredits}`);
 
     // Persist authoritatively via Supabase REST (primary on EC2 where PG pool is disabled)
     const corePlanPayload = {
@@ -594,14 +625,14 @@ export async function applySuccessfulPlanPayment({
       created_at: now,
     }).catch(() => {});
 
-    const txDescription = `${normPlan} payment (${eventType}) [${refMarker}]${isFirstPurchaseDiscount ? ' [55% first-time discount]' : ''}`;
+    const txDescription = `${normPlan} payment (${eventType}) [${refMarker}]${isFirstPurchaseDiscount ? ' [55% first-time discount]' : ''}${bonusCredits > 0 ? ` [+${bonusCredits} extra first-month credits]` : ''}`;
     await sbRestFetch('credit_transactions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         user_id: cleanOwnerKey,
         action_type: 'stripe_payment',
-        credits_charged: planConfig.credits,
+        credits_charged: planConfig.credits + bonusCredits,
         ai_dollars_charged: 0,
         description: txDescription,
         created_at: now,
@@ -672,6 +703,7 @@ export async function applySuccessfulPlanPayment({
       ownerKey: cleanOwnerKey,
       plan: normPlan,
       credits: nextLunaoCredits,
+      bonusCredits,
       aiCredits: nextAiCredits,
       aiAllowanceUsd: planConfig.aiAllowance,
       firstPurchaseDiscountApplied: Boolean(isFirstPurchaseDiscount),
