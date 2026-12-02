@@ -431,6 +431,16 @@ export async function createCheckoutSession({ ownerKey, userEmail = '', planTier
   if (eligibility.eligible) {
     const couponId = await ensureFirstTimeCoupon();
     params.append('discounts[0][coupon]', couponId);
+    const bonusAmount = Number(planConfig.firstMonthBonusCredits || 0);
+    if (bonusAmount > 0) {
+      const totalFirstMonth = (planConfig.credits + bonusAmount).toLocaleString('en-US');
+      const baseMonthly = planConfig.credits.toLocaleString('en-US');
+      const bonusOnly = bonusAmount.toLocaleString('en-US');
+      params.append(
+        'custom_text[submit][message]',
+        `First month includes ${totalFirstMonth} Lunao credits (${baseMonthly} + ${bonusOnly} extra).`
+      );
+    }
   }
 
   if (ownerKey) {
