@@ -275,8 +275,9 @@ export const Plans: React.FC<PlansProps> = ({
       name: 'Starter',
       price: '$97',
       firstMonthPrice: '$43.65',
-      firstMonthCreditsLabel: '3,500 credits / first month',
-      firstMonthCreditsBreakdown: '2,500 + 1,000 extra',
+      firstMonthTotalCredits: '3,500',
+      regularCreditsCount: '2,500',
+      firstMonthCreditsBreakdown: '1,000 free credits included ($39)',
       firstMonthFeatureLabel: '3,500 Lunao Credits first month',
       credits: '2,500 credits / month',
       textColor: 'text-success',
@@ -301,8 +302,9 @@ export const Plans: React.FC<PlansProps> = ({
       name: 'Pro',
       price: '$187',
       firstMonthPrice: '$84.15',
-      firstMonthCreditsLabel: '8,500 credits / first month',
-      firstMonthCreditsBreakdown: '6,500 + 2,000 extra',
+      firstMonthTotalCredits: '8,500',
+      regularCreditsCount: '6,500',
+      firstMonthCreditsBreakdown: '2,000 free credits included ($58)',
       firstMonthFeatureLabel: '8,500 Lunao Credits first month',
       credits: '6,500 credits / month',
       textColor: 'text-purple-600',
@@ -328,8 +330,9 @@ export const Plans: React.FC<PlansProps> = ({
       name: 'Agency',
       price: '$297',
       firstMonthPrice: '$133.65',
-      firstMonthCreditsLabel: '15,500 credits / first month',
-      firstMonthCreditsBreakdown: '12,000 + 3,500 extra',
+      firstMonthTotalCredits: '15,500',
+      regularCreditsCount: '12,000',
+      firstMonthCreditsBreakdown: '3,500 free credits included ($87)',
       firstMonthFeatureLabel: '15,500 Lunao Credits first month',
       credits: '12,000 credits / month',
       textColor: 'text-red-600',
@@ -592,11 +595,21 @@ export const Plans: React.FC<PlansProps> = ({
                       </div>
                     ) : (
                       <div className="space-y-0.5">
-                        <p className="text-xs text-accent font-semibold font-sans">
-                          {firstTimeEligible && (plan as any).firstMonthCreditsLabel
-                            ? (plan as any).firstMonthCreditsLabel
-                            : plan.credits}
-                        </p>
+                        {firstTimeEligible && (plan as any).firstMonthTotalCredits ? (
+                          <div className="flex items-baseline gap-1.5 flex-wrap">
+                            <span className="text-xs text-accent font-semibold font-sans">
+                              {(plan as any).firstMonthTotalCredits} credits
+                            </span>
+                            <span className="text-[11px] text-ink-tertiary line-through font-sans">
+                              {(plan as any).regularCreditsCount}
+                            </span>
+                            <span className="text-[11px] text-ink-secondary font-sans">
+                              / first month
+                            </span>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-accent font-semibold font-sans">{plan.credits}</p>
+                        )}
                         {firstTimeEligible && (plan as any).firstMonthCreditsBreakdown && (
                           <p className="text-[11px] text-ink-secondary font-sans">
                             {(plan as any).firstMonthCreditsBreakdown}
